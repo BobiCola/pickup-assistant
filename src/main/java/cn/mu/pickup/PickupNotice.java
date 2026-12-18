@@ -42,14 +42,16 @@ final class PickupNotice {
         grid.removeAllViews(R.id.parcel_rows);
         int first=page*PAGE,count=Math.min(PAGE,items.size()-first);
         int cols=detail?1:count;
-        int layout=detail?R.layout.notice_detail:R.layout.notice_compact;
+        int layout=detail?R.layout.notice_detail:count==1?R.layout.notice_single:R.layout.notice_compact;
         for(int start=0;start<count;start+=cols){
             RemoteViews row=new RemoteViews(pkg,R.layout.notice_row);
             for(int i=start;i<Math.min(count,start+cols);i++){
                 Item item=items.get(first+i);
                 RemoteViews tile=new RemoteViews(pkg,layout);
                 tile.setTextViewText(R.id.parcel_code,item.code);
-                tile.setTextViewText(R.id.parcel_label,detail?item.label():station(item));
+                String label=detail?item.label():station(item);
+                if(!detail&&count==3&&label.contains(" · "))label=label.substring(0,label.indexOf(" · "));
+                tile.setTextViewText(R.id.parcel_label,label);
                 row.addView(R.id.parcel_row,tile);
             }
             grid.addView(R.id.parcel_rows,row);

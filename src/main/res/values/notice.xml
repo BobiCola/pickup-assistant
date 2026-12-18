@@ -1,0 +1,28 @@
+<resources>
+    <color name="notice_code">#29170E</color>
+    <color name="notice_station">#503321</color>
+    <style name="ParcelText" parent="@android:style/TextAppearance.Material.Notification">
+        <item name="android:textColor">@color/notice_station</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">10sp</item>
+        <item name="android:autoSizeMaxTextSize">14sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="ParcelCode" parent="@android:style/TextAppearance.Material.Notification.Title">
+        <item name="android:textColor">@color/notice_code</item>
+        <item name="android:fontFamily">sans-serif-black</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:autoSizeMinTextSize">8sp</item>
+        <item name="android:autoSizeMaxTextSize">24sp</item>
+        <item name="android:ellipsize">none</item>
+    </style>
+</resources>
