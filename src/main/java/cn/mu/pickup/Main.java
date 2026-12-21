@@ -465,11 +465,11 @@ public class Main extends Activity {
         progress.setOnDismissListener(d->signal.cancel());
         new Thread(()->{
             List<Item> list=new ArrayList<>();
-            try(Cursor c=getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI,new String[]{"body","date"},
+            try(Cursor c=getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI,new String[]{"body","date","_id","date_sent"},
                     "date>=? AND date<?",new String[]{""+a,""+b},"date DESC",signal)){
                 if(c==null)throw new IllegalStateException();
                 while(!signal.isCanceled()&&c.moveToNext()){
-                    if(c.getString(0)!=null)list.addAll(Parse.read(c.getString(0),c.getLong(1),"历史短信"));
+                    if(!c.isNull(0))list.addAll(Dedup.sms(c.getString(0),c.getLong(1),c.getLong(3),c.getLong(2)));
                 }
             }catch(RuntimeException ex){
                 runOnUiThread(()->{if(!isDestroyed()&&!signal.isCanceled()){progress.dismiss();toast("读取失败，请检查短信权限");}});return;

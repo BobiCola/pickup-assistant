@@ -17,6 +17,6 @@ public class Notices extends NotificationListenerService {
         Bundle e=n.getNotification().extras;
         if(e==null)return;
         String s=e.getCharSequence(Notification.EXTRA_TITLE,"")+" "+e.getCharSequence(Notification.EXTRA_TEXT,"")+" "+e.getCharSequence(Notification.EXTRA_BIG_TEXT,"");
-        Db.get(this).add(Parse.read(s,n.getPostTime(),"通知"));
+        Db.get(this).add(Dedup.notification(s,n.getPostTime(),n.getKey(),n.getNotification().when));
     }
 }

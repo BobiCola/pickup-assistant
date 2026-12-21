@@ -44,6 +44,7 @@ final class Parse {
 }
 class Item {
     String code,name,place,src;
+    String event,delivery;
     long time,id;
     Item(String c,String n,String p,long t,String s){code=c;name=n;place=p;time=t;src=s;}
     String label(){return place.isEmpty()?name:name+" · "+place;}

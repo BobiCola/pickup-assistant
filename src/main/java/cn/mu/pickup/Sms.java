@@ -9,10 +9,13 @@ public class Sms extends BroadcastReceiver {
         if(!Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())||
            !c.getSharedPreferences("options",0).getBoolean("sms",false))return;
         StringBuilder s=new StringBuilder();
-        for(SmsMessage part:Telephony.Sms.Intents.getMessagesFromIntent(intent))
+        long sent=0;
+        for(SmsMessage part:Telephony.Sms.Intents.getMessagesFromIntent(intent)){
+            if(sent==0)sent=part.getTimestampMillis();
             s.append(part.getMessageBody());
+        }
         long now=System.currentTimeMillis();
-        java.util.List<Item> hits=Parse.read(s.toString(),now,"短信");
+        java.util.List<Item> hits=Dedup.sms(s.toString(),now,sent,-1);
         int added=hits.isEmpty()?0:Db.get(c).add(hits);
         c.getSharedPreferences("options",0).edit().putLong("smsTime",now)
             .putInt("smsHits",hits.size()).putInt("smsAdded",added).apply();

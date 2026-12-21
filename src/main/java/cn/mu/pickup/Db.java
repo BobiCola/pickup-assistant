@@ -12,29 +12,71 @@ class Db extends SQLiteOpenHelper {
         return instance;
     }
     private final Context context;
-    private Db(Context c){super(c,"pickup.db",null,1);context=c;}
+    private Db(Context c){super(c,"pickup.db",null,2);context=c;}
+    @Override public void onConfigure(SQLiteDatabase d){d.setForeignKeyConstraintsEnabled(true);}
     public void onCreate(SQLiteDatabase d){
         d.execSQL("CREATE TABLE items(id INTEGER PRIMARY KEY,code TEXT,name TEXT,place TEXT,stamp INTEGER,src TEXT,done INTEGER DEFAULT 0)");
         d.execSQL("CREATE INDEX codes ON items(code,stamp)");
+        onUpgrade(d,1,2);
     }
-    public void onUpgrade(SQLiteDatabase d,int a,int b){}
+    public void onUpgrade(SQLiteDatabase d,int a,int b){
+        if(a<2){
+            d.execSQL(Dedup.ADD_PICKED);
+            d.execSQL(Dedup.CREATE_EVENTS);
+            d.execSQL("CREATE INDEX event_items ON events(item_id)");
+        }
+    }
+    private long match(SQLiteDatabase d,Item i){
+        if(Dedup.manual(i))return -1;
+        if(i.event!=null||i.delivery!=null){
+            try(Cursor c=d.rawQuery(Dedup.BY_EVENT,Dedup.eventArgs(i))){
+                if(c.moveToFirst())return c.getLong(0);
+            }
+        }
+        long fallback=-1;
+        try(Cursor c=d.rawQuery(Dedup.BY_TIME,Dedup.args(i))){
+            while(c.moveToNext()){
+                String place=c.getString(2);
+                if(!Dedup.compatible(i,c.getString(1),place))continue;
+                if(!place.isEmpty()||i.place.isEmpty())return c.getLong(0);
+                if(fallback<0)fallback=c.getLong(0);
+            }
+        }
+        return fallback;
+    }
     synchronized int add(Collection<Item> items){
         SQLiteDatabase d=getWritableDatabase();
         int count=0;
+        boolean enriched=false;
         d.beginTransaction();
         try{
             for(Item i:items){
-                long span=i.src.equals("手动")?0:86400000L;
-                try(Cursor c=d.rawQuery("SELECT 1 FROM items WHERE code=? AND (name=? OR name='快递' OR ?='快递') AND abs(stamp-?)<=? LIMIT 1",
-                        new String[]{i.code,i.name,i.name,""+i.time,""+span})){
-                    if(c.moveToFirst()) continue;
+                long id=match(d,i);
+                if(id<0){
+                    ContentValues values=new ContentValues();
+                    values.put("code",i.code);values.put("name",i.name);values.put("place",i.place);
+                    values.put("stamp",i.time);values.put("src",i.src);
+                    id=d.insertOrThrow("items",null,values);
+                    count++;
+                }else{
+                    if(!i.place.isEmpty()){
+                        ContentValues extra=new ContentValues();
+                        extra.put("place",i.place);
+                        enriched|=d.update("items",extra,"id=? AND place=''",new String[]{Long.toString(id)})>0;
+                    }
+                    if(!"快递".equals(i.name)){
+                        ContentValues extra=new ContentValues();
+                        extra.put("name",i.name);
+                        enriched|=d.update("items",extra,"id=? AND name='快递'",new String[]{Long.toString(id)})>0;
+                    }
                 }
-                d.execSQL("INSERT INTO items(code,name,place,stamp,src) VALUES(?,?,?,?,?)",new Object[]{i.code,i.name,i.place,i.time,i.src});
-                count++;
+                // A merged message also needs an identity for subsequent inbox scans.
+                if(i.event!=null)d.execSQL(Dedup.REMEMBER,new Object[]{i.event,i.code,id});
+                if(i.delivery!=null)d.execSQL(Dedup.REMEMBER,new Object[]{i.delivery,i.code,id});
             }
             d.setTransactionSuccessful();
         }finally{d.endTransaction();}
-        if(count>0) changed();
+        if(count>0||enriched)changed();
         return count;
     }
     List<Item> list(boolean done){
@@ -50,7 +92,8 @@ class Db extends SQLiteOpenHelper {
     void move(Item i,int state){
         SQLiteDatabase d=getWritableDatabase();
         if(state<0)d.delete("items","id=?",new String[]{""+i.id});
-        else d.execSQL("UPDATE items SET done=? WHERE id=?",new Object[]{state,i.id});
+        else d.execSQL("UPDATE items SET done=?,picked_at=? WHERE id=?",
+                new Object[]{state,state==1?System.currentTimeMillis():null,i.id});
         changed();
     }
     static final Set<Runnable> refresh=new java.util.concurrent.CopyOnWriteArraySet<>();
